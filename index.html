@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deep Cut: the rarer, the better</title>
+<style>
+  :root{
+    --paper:#f4efe4; --ink:#1d1b18; --muted:#6f685c; --line:#d8cfbd; --card:#fffaf0;
+    --common:#8a8478; --uncommon:#3d7a4f; --rare:#2f5fa8; --deep:#7a3fa0; --gem:#c4581b; --miss:#a23b3b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 Georgia,"Iowan Old Style","Palatino Linotype",serif;min-height:100vh}
+  .wrap{max-width:640px;margin:0 auto;padding:24px 18px 60px}
+  header{display:flex;align-items:baseline;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:10px;margin-bottom:22px}
+  .logo{font-size:30px;font-weight:700;letter-spacing:-.5px}
+  .logo span{font-style:italic;color:var(--gem)}
+  .tag{font:13px/1.2 ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:22px}
+  .stat{border:1px solid var(--line);background:var(--card);padding:8px 10px;border-radius:4px}
+  .stat b{display:block;font:700 20px/1.1 ui-monospace,Menlo,Consolas,monospace}
+  .stat small{font:11px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .meta{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+  h1.prompt{font-size:34px;line-height:1.15;margin:0 0 6px}
+  .hint{color:var(--muted);margin:0 0 18px;font-size:15px}
+  form{display:flex;gap:8px}
+  input[type=text]{flex:1;font:inherit;font-size:19px;padding:12px 14px;border:2px solid var(--ink);background:#fff;border-radius:4px;outline:none}
+  input[type=text]:focus{box-shadow:4px 4px 0 var(--ink)}
+  button{font:700 15px ui-monospace,Menlo,Consolas,monospace;padding:12px 16px;border:2px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:4px;cursor:pointer;text-transform:uppercase;letter-spacing:.05em}
+  button.ghost{background:transparent;color:var(--ink)}
+  button:disabled{opacity:.4;cursor:default}
+  .picks{display:flex;gap:8px;margin:14px 0 4px}
+  .pip{flex:1;height:8px;border-radius:2px;background:var(--line)}
+  .pip.used{background:var(--ink)}
+  .flash{min-height:24px;margin:8px 0;font-size:15px;color:var(--muted)}
+  ul.guesses{list-style:none;padding:0;margin:10px 0 0}
+  ul.guesses li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:8px;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:4px;animation:pop .25s ease-out}
+  @keyframes pop{from{transform:translateY(6px);opacity:0}to{transform:none;opacity:1}}
+  .gword{font-size:18px}
+  .gword small{display:block;color:var(--muted);font-size:12px}
+  .badge{font:700 11px ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.08em;color:#fff;background:var(--c);padding:4px 7px;border-radius:3px;white-space:nowrap}
+  .right{display:flex;align-items:center;gap:10px}
+  .pts{font:700 16px ui-monospace,Menlo,Consolas,monospace;min-width:54px;text-align:right}
+  .t-common{--c:var(--common)} .t-uncommon{--c:var(--uncommon)} .t-rare{--c:var(--rare)} .t-deep{--c:var(--deep)} .t-gem{--c:var(--gem)} .t-miss{--c:var(--miss)}
+  .result{margin-top:22px;border:2px solid var(--ink);background:var(--card);padding:16px;border-radius:4px}
+  .result h2{margin:0 0 4px;font-size:22px}
+  .result .gemline{margin:10px 0;padding:10px 12px;border:1px dashed var(--gem);color:var(--gem);border-radius:4px}
+  .result .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  details{margin-top:12px}
+  summary{cursor:pointer;font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
+  .all{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:260px;overflow:auto}
+  .chip{font-size:13px;padding:3px 8px;border-radius:3px;border:1px solid var(--line);background:#fff;border-left:4px solid var(--c)}
+  .chip.mine{background:var(--ink);color:var(--paper)}
+  .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:26px}
+  .legend .badge{font-weight:400}
+  footer{margin-top:30px;font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  footer a{color:inherit;cursor:pointer;text-decoration:underline}
+  @media (max-width:480px){h1.prompt{font-size:27px}.stats{grid-template-columns:repeat(2,1fr)}form{flex-direction:column}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">Deep <span>Cut</span></div>
+    <div class="tag">the rarer, the better</div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><small>Score</small><b id="sScore">0</b></div>
+    <div class="stat"><small>Round</small><b id="sRound">1</b></div>
+    <div class="stat"><small>Gems</small><b id="sGems">0</b></div>
+    <div class="stat"><small>Best round</small><b id="sBest">0</b></div>
+  </div>
+
+  <div class="meta" id="meta"></div>
+  <h1 class="prompt" id="prompt">…</h1>
+  <p class="hint">You get 3 picks. Obvious answers score little, deep cuts score big, and one hidden <b style="color:var(--gem)">gem</b> per question scores the most.</p>
+
+  <form id="form" autocomplete="off">
+    <input id="guess" type="text" placeholder="Type an answer…" autofocus>
+    <button id="go" type="submit">Pick</button>
+  </form>
+  <div class="picks" id="pips"></div>
+  <div class="flash" id="flash"></div>
+  <ul class="guesses" id="guesses"></ul>
+  <div id="result"></div>
+
+  <div class="legend">
+    <span class="badge t-common">Common 10</span>
+    <span class="badge t-uncommon">Uncommon 25</span>
+    <span class="badge t-rare">Rare 50</span>
+    <span class="badge t-deep">Deep cut 100</span>
+    <span class="badge t-gem">Gem 250</span>
+  </div>
+
+  <footer>
+    <span id="bankInfo"></span>
+    <span><a id="skip">skip question</a> · <a id="reset">reset progress</a></span>
+  </footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  const PICKS = 3;
+  const TIERS = {
+    common:{label:"Common",pts:10}, uncommon:{label:"Uncommon",pts:25},
+    rare:{label:"Rare",pts:50}, deep:{label:"Deep cut",pts:100}, gem:{label:"Gem",pts:250},
+    miss:{label:"Not listed",pts:0}
+  };
+  const STORE = "deepcut.v1";
+
+  const norm = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[’'`]/g,"").replace(/&/g," and ").replace(/[^a-z0-9+#]+/g," ").trim()
+    .replace(/^(the|a|an) /,"");
+
+  // Build answer sets once
+  const BANK = window.QUESTIONS.map((item, qi) => {
+    const seen = new Set(); const answers = [];
+    item.a.split("|").forEach(raw => {
+      const gem = raw.startsWith("*");
+      const names = raw.replace(/^\*/,"").split("=").map(s => s.trim()).filter(Boolean);
+      const keys = names.map(norm);
+      if (keys.some(k => seen.has(k))) return; // drop duplicate entries
+      keys.forEach(k => seen.add(k));
+      answers.push({name:names[0], aliases:names.slice(1), keys, gem});
+    });
+    const n = answers.length;
+    answers.forEach((a, i) => {
+      const p = i / (n - 1);
+      a.tier = a.gem ? "gem" : p < .25 ? "common" : p < .5 ? "uncommon" : p < .75 ? "rare" : "deep";
+    });
+    return {id:qi, q:item.q, answers};
+  });
+
+  function lev(a, b, max){
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let prev = Array.from({length:b.length+1}, (_, i) => i);
+    for (let i = 1; i <= a.length; i++){
+      const cur = [i]; let best = i;
+      for (let j = 1; j <= b.length; j++){
+        cur[j] = Math.min(prev[j]+1, cur[j-1]+1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+        best = Math.min(best, cur[j]);
+      }
+      if (best > max) return max + 1;
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  function match(q, input){
+    const k = norm(input); if (!k) return null;
+    const kNoSpace = k.replace(/ /g,"");
+    for (const a of q.answers) if (a.keys.some(x => x === k || x.replace(/ /g,"") === kNoSpace)) return a;
+    // forgiving plural / typo match for longer words only
+    let best = null, bestD = 99;
+    for (const a of q.answers) for (const x of a.keys){
+      if (x.length < 5 || k.length < 4) continue;
+      const max = x.length >= 9 ? 2 : 1;
+      const d = lev(k, x, max);
+      if (d <= max && d < bestD){ best = a; bestD = d; }
+    }
+    return best;
+  }
+
+  // ---------- persistent state ----------
+  let S = load();
+  function load(){
+    try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && Array.isArray(s.queue)) return s; } catch(e){}
+    return fresh();
+  }
+  function fresh(){ return {queue:shuffle(BANK.map(b => b.id)), score:0, rounds:0, gems:0, best:0, cycles:0, current:null}; }
+  function save(){ localStorage.setItem(STORE, JSON.stringify(S)); }
+  function shuffle(arr){ for (let i = arr.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [arr[i],arr[j]] = [arr[j],arr[i]]; } return arr; }
+
+  // Keep queue valid if the bank changed
+  const validIds = new Set(BANK.map(b => b.id));
+  S.queue = S.queue.filter(id => validIds.has(id));
+  if (S.current && !validIds.has(S.current.id)) S.current = null;
+
+  // ---------- round ----------
+  const $ = id => document.getElementById(id);
+  let round; // {id, picks:[{input, answerIdx|null}], done}
+
+  function nextQuestion(){
+    let notice = "";
+    if (!S.queue.length){
+      const last = round ? round.id : null;
+      S.queue = shuffle(BANK.map(b => b.id));
+      if (S.queue.length > 1 && S.queue[0] === last) S.queue.push(S.queue.shift());
+      S.cycles++;
+      notice = `You've played all ${BANK.length} questions. Starting a fresh shuffle.`;
+    }
+    const id = S.queue.shift();
+    round = {id, picks:[], done:false};
+    S.current = round; save();
+    render(notice);
+  }
+
+  function currentQ(){ return BANK[round.id]; }
+
+  function submit(e){
+    e.preventDefault();
+    if (round.done) { nextQuestion(); return; }
+    const input = $("guess").value.trim();
+    if (!input) return;
+    const q = currentQ();
+    const a = match(q, input);
+    if (a){
+      const idx = q.answers.indexOf(a);
+      if (round.picks.some(p => p.idx === idx)){ flash(`You already picked <b>${esc(a.name)}</b>.`); return; }
+      round.picks.push({input, idx});
+      const t = TIERS[a.tier];
+      S.score += t.pts; if (a.gem) S.gems++;
+      flash(a.gem ? `💎 You found the gem!` : `${t.label}! +${t.pts}`);
+    } else {
+      round.picks.push({input, idx:null});
+      flash(`“${esc(input)}” isn't on the list. Pick used.`);
+    }
+    $("guess").value = "";
+    if (round.picks.length >= PICKS) finish();
+    save(); render();
+  }
+
+  function finish(){
+    round.done = true; S.rounds++;
+    const pts = roundPoints(); if (pts > S.best) S.best = pts;
+  }
+  function roundPoints(){ const q = currentQ(); return round.picks.reduce((s,p) => s + (p.idx==null ? 0 : TIERS[q.answers[p.idx].tier].pts), 0); }
+
+  function flash(html){ $("flash").innerHTML = html; }
+  const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const title = s => s.replace(/(^|[\s(-])([a-z])/g, (m,p,c) => p + c.toUpperCase());
+
+  function render(notice){
+    const q = currentQ();
+    $("sScore").textContent = S.score;
+    $("sRound").textContent = S.rounds + (round.done ? 0 : 1);
+    $("sGems").textContent = S.gems;
+    $("sBest").textContent = S.best;
+    $("meta").textContent = `Question ${BANK.length - S.queue.length} of ${BANK.length}` + (S.cycles ? ` · cycle ${S.cycles+1}` : "") + ` · ${q.answers.length} accepted answers`;
+    $("prompt").textContent = q.q;
+    $("bankInfo").textContent = `${S.queue.length} unplayed question${S.queue.length===1?"":"s"} left in this shuffle`;
+    $("pips").innerHTML = Array.from({length:PICKS}, (_, i) => `<div class="pip ${i < round.picks.length ? "used":""}"></div>`).join("");
+    $("guesses").innerHTML = round.picks.map(p => {
+      if (p.idx == null) return `<li class="t-miss"><div class="gword">${esc(p.input)}</div><span class="right"><span class="badge">Not listed</span><span class="pts">0</span></span></li>`;
+      const a = q.answers[p.idx], t = TIERS[a.tier];
+      const sub = norm(p.input) !== a.keys[0] ? `<small>you typed “${esc(p.input)}”</small>` : "";
+      return `<li class="t-${a.tier}"><div class="gword">${esc(title(a.name))}${sub}</div><span class="right"><span class="badge">${t.label}</span><span class="pts">+${t.pts}</span></span></li>`;
+    }).join("");
+    $("guess").disabled = round.done;
+    $("go").textContent = round.done ? "Next question →" : "Pick";
+    if (notice) flash(notice); else if (!round.picks.length) flash("");
+    $("result").innerHTML = round.done ? resultHTML(q) : "";
+    if (round.done) $("go").focus(); else $("guess").focus();
+  }
+
+  function resultHTML(q){
+    const pts = roundPoints();
+    const gem = q.answers.find(a => a.gem);
+    const mine = new Set(round.picks.map(p => p.idx));
+    const top = q.answers.filter(a => !a.gem).slice(0, 5).map(a => title(a.name)).join(", ");
+    const gotGem = mine.has(q.answers.indexOf(gem));
+    const verdict = gotGem ? "Struck gold." : pts >= 200 ? "Deep diver." : pts >= 100 ? "Nicely obscure." : pts >= 50 ? "Getting warmer." : "Too obvious!";
+    const chips = q.answers.map((a, i) => `<span class="chip t-${a.tier} ${mine.has(i) ? "mine":""}" title="${TIERS[a.tier].label}">${esc(title(a.name))}</span>`).join("");
+    return `<div class="result">
+      <h2>${verdict} +${pts} this round</h2>
+      <div class="gemline">💎 The gem was <b>${esc(title(gem.name))}</b>${gotGem ? " (and you found it!)" : ""}</div>
+      <div style="color:var(--muted);font-size:15px">Most common answers: ${esc(top)}</div>
+      <details><summary>Show all ${q.answers.length} accepted answers</summary><div class="all">${chips}</div></details>
+      <div class="row"><button type="button" id="nextBtn">Next question →</button></div>
+    </div>`;
+  }
+
+  // ---------- wire up ----------
+  $("form").addEventListener("submit", submit);
+  $("result").addEventListener("click", e => { if (e.target.id === "nextBtn") nextQuestion(); });
+  $("skip").addEventListener("click", () => { if (!round.done){ finish(); save(); render(); } else nextQuestion(); });
+  $("reset").addEventListener("click", () => { if (confirm("Reset score and question history?")){ S = fresh(); save(); nextQuestion(); } });
+
+  if (S.current && S.current.id != null){ round = S.current; render(); } else nextQuestion();
+})();
+</script>
+</body>
+</html>
