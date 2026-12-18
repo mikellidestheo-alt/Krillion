@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Moonshot: the rarer, the higher</title>
-<meta name="claude:search" content="Moonshot is an endless pixel-art word trivia game where you name answers to prompts like Name a fruit or Name a capital city. A full-screen pixel sky fills the page, and rarer answers launch a rocket higher, from the treetops through the clouds and stratosphere into orbit, with one hidden moonshot answer per question. Three picks per question, and questions never repeat until every one has been played. Similar to rarity-based guessing games and retro 8-bit arcade quizzes.">
+<meta name="claude:search" content="Moonshot is an endless pixel-art word trivia game where you name answers to prompts like Name a fruit or Name a capital city. A full-screen pixel sky fills the page, and rarer answers launch a rocket higher, from the treetops through the clouds and stratosphere into orbit, with one hidden moonshot answer per question. One answer per question, and questions never repeat until every one has been played. Similar to rarity-based guessing games and retro 8-bit arcade quizzes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
@@ -32,9 +32,6 @@
   input{flex:1;font:28px/1 var(--body);padding:10px 14px;border:0;background:transparent;color:var(--ink);outline:none;border-radius:0;min-height:56px}
   button{font:11px/1 var(--px);padding:0 18px;min-height:56px;border:0;border-left:4px solid var(--ink);background:var(--red);color:#fff;cursor:pointer;border-radius:0}
   button:focus-visible,a:focus-visible,.icon:focus-visible{outline:3px dashed var(--t-gem);outline-offset:3px}
-  .fuel{display:flex;justify-content:center;gap:8px;margin:16px 0 0}
-  .fuel i{width:28px;height:10px;border:3px solid var(--ink);background:var(--t-gem);box-shadow:2px 2px 0 var(--ink)}
-  .fuel i.used{background:transparent}
   .flash{min-height:26px;margin:12px 0 0;text-shadow:2px 2px 0 var(--ink)}
   .flash a{color:inherit;cursor:pointer;text-decoration:underline}
   .picks{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px 0 0;list-style:none;padding:0}
@@ -83,7 +80,6 @@
           <input id="guess" type="text" placeholder="Type an answer…" aria-label="Your answer" autofocus>
           <button id="go" type="submit">Launch</button>
         </form>
-        <div class="fuel" id="fuel" aria-label="Picks left"></div>
       </div>
       <div class="flash" id="flash" aria-live="polite"></div>
       <ul class="picks" id="picks"></ul>
@@ -100,7 +96,7 @@
 <div class="help" id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
   <div class="box">
     <h3 id="helpTitle">How to play</h3>
-    <div>Name an answer to the prompt. You get 3 picks. The rarer your answer, the higher your rocket flies.</div>
+    <div>Give one answer to each prompt. The rarer it is, the higher your rocket flies. Answers that aren't on the list don't count, so you can try again.</div>
     <ul>
       <li class="t-common"><span>Treetops (common)</span><span>+10</span></li>
       <li class="t-uncommon"><span>Clouds</span><span>+25</span></li>
@@ -116,7 +112,6 @@
 <script src="data.js"></script>
 <script>
 {
-  const PICKS = 3;
   const TIERS = {
     common:{label:"Treetops",pts:10}, uncommon:{label:"Clouds",pts:25},
     rare:{label:"Stratosphere",pts:50}, deep:{label:"Orbit",pts:100}, gem:{label:"Moonshot",pts:250},
@@ -195,14 +190,15 @@
   const $ = id => document.getElementById(id);
   let round;
 
-  // ---------- full-screen sky ----------
+  // ---------- full-screen sky with a camera that follows the rocket ----------
   const cv = $("sky"), cx = cv.getContext("2d");
   const bg = document.createElement("canvas"), bx = bg.getContext("2d");
-  const MAXALT = 450;
-  let PX = 4, W = 300, H = 200, RX = 40, MX = 250, MY = 30, MR = 8, gemFlight = false, rocketF = 0, targetF = 0, shake = 0, t = 0;
+  const MAXALT = 250, RS = 2, RW = 9 * RS, RH = 13 * RS;
+  let PX = 4, W = 300, H = 200, WH = 800, RX = 140, MX = 250, MY = 30, MR = 8, gemFlight = false;
+  let rocketF = 0, targetF = 0, shake = 0, t = 0, cam = 0;
   const parts = [];
   const altToF = a => Math.sqrt(Math.min(a, MAXALT) / MAXALT);
-  const ZONES = [[0,"On the pad"],[1,"Treetops"],[25,"Cloud layer"],[75,"Stratosphere"],[175,"Low orbit"],[300,"Deep space"],[450,"Moon reached!"]];
+  const ZONES = [[0,"On the pad"],[10,"Treetops"],[25,"Cloud layer"],[50,"Stratosphere"],[100,"Low orbit"],[250,"Moon reached!"]];
   const SKY = ["#73eff7","#41a6f6","#3b5dc9","#29366f","#1a1c2c","#0e0f1a"];
   const BAYER = [[0,.5],[.75,.25]];
   const ROCKET = [
@@ -222,30 +218,33 @@
   const PAL = {r:"#e43b44",w:"#f4f4f4",b:"#3b5dc9",c:"#73eff7",g:"#566c86"};
   const rnd = i => { const x = Math.sin(i*127.1+311.7)*43758.5453; return x - Math.floor(x); };
   const groundH = () => Math.max(8, Math.round(H * .07));
-  const fToY = f => { const top = 14, bottom = H - groundH() - ROCKET.length; return Math.round(bottom - f * (bottom - top)); };
+  // rocket's world y (top edge): from the pad at the bottom of the world up to moon height at the top
+  const padY = () => WH - groundH() - RH;
+  const worldY = f => padY() - f * (padY() - (MY - RH / 2));
+  const cruise = () => Math.round(H * .92) - RH; // screen y the camera keeps the rocket at, below the question
 
   function size(){
     PX = innerWidth < 700 ? 3 : 4;
-    W = Math.ceil(innerWidth / PX); H = Math.ceil(innerHeight / PX);
-    RX = Math.round(W * (innerWidth < 700 ? .08 : .16));
-    cv.width = bg.width = W; cv.height = bg.height = H;
+    W = Math.ceil(innerWidth / PX); H = Math.ceil(innerHeight / PX); WH = H * 4;
+    RX = Math.round(W / 2 - RW / 2);
+    cv.width = W; cv.height = H; bg.width = W; bg.height = WH;
     paintBg();
   }
 
   function paintBg(){
     const n = SKY.length;
-    for (let y = 0; y < H; y++){
-      const pos = (1 - y / H) * (n - 1), i = Math.floor(pos);
+    for (let y = 0; y < WH; y++){
+      const pos = (1 - y / WH) * (n - 1), i = Math.floor(pos);
       const frac = Math.max(0, (pos - i - .55) / .45);
       bx.fillStyle = SKY[i]; bx.fillRect(0, y, W, 1);
       if (frac > 0){ bx.fillStyle = SKY[Math.min(n - 1, i + 1)]; for (let x = 0; x < W; x++) if (frac > BAYER[y % 2][x % 2]) bx.fillRect(x, y, 1, 1); }
     }
-    const stars = Math.round(W * H / 400);
+    const stars = Math.round(W * WH / 500);
     for (let i = 0; i < stars; i++){
       bx.fillStyle = i % 9 === 0 ? "#feae34" : "#f4f4f4";
-      bx.fillRect(Math.floor(rnd(i) * W), Math.floor(rnd(i + 999) * H * .5), 1, 1);
+      bx.fillRect(Math.floor(rnd(i) * W), Math.floor(rnd(i + 999) * WH * .4), 1, 1);
     }
-    const mr = MR = Math.max(7, Math.round(Math.min(W, H) * .07)), mx = MX = W - mr - Math.round(W * .1), my = MY = mr + Math.round(H * .1);
+    const mr = MR = Math.max(9, Math.round(Math.min(W, H) * .09)), mx = MX = W - mr - Math.round(W * .12), my = MY = mr + Math.round(H * .12);
     for (let y = -mr; y <= mr; y++) for (let x = -mr; x <= mr; x++){
       const d = x*x + y*y; if (d > mr*mr) continue;
       const crater = (x + mr*.3)**2 + (y - mr*.2)**2 < (mr*.25)**2 || (x - mr*.35)**2 + (y + mr*.35)**2 < (mr*.18)**2 || (x - mr*.1)**2 + (y - mr*.55)**2 < (mr*.12)**2;
@@ -254,51 +253,57 @@
     }
     const gh = groundH();
     bx.fillStyle = "#257179";
-    for (let x = 0; x < W; x++){ const h = Math.round(4 + 3 * Math.sin(x * .05) + 2 * Math.sin(x * .13 + 1)); bx.fillRect(x, H - gh - h, 1, h); }
-    bx.fillStyle = "#38b764"; bx.fillRect(0, H - gh, W, gh);
-    bx.fillStyle = "#257179"; bx.fillRect(0, H - gh + 3, W, gh - 3);
-    for (let x = 0; x < W; x += 5){ bx.fillStyle = "#a7f070"; bx.fillRect(x, H - gh, 2, 1); }
-    for (let i = 0; i < Math.round(W / 14); i++){
-      const tx = Math.floor(rnd(i + 40) * W); if (Math.abs(tx - RX - 4) < 14) continue;
-      bx.fillStyle = "#1e4a50"; bx.fillRect(tx, H - gh - 2, 1, 2);
-      bx.fillStyle = "#38b764"; bx.fillRect(tx - 2, H - gh - 6, 5, 4); bx.fillRect(tx - 1, H - gh - 8, 3, 2);
+    for (let x = 0; x < W; x++){ const h = Math.round(5 + 3 * Math.sin(x * .05) + 2 * Math.sin(x * .13 + 1)); bx.fillRect(x, WH - gh - h, 1, h); }
+    bx.fillStyle = "#38b764"; bx.fillRect(0, WH - gh, W, gh);
+    bx.fillStyle = "#257179"; bx.fillRect(0, WH - gh + 3, W, gh - 3);
+    for (let x = 0; x < W; x += 5){ bx.fillStyle = "#a7f070"; bx.fillRect(x, WH - gh, 2, 1); }
+    for (let i = 0; i < Math.round(W / 12); i++){
+      const tx = Math.floor(rnd(i + 40) * W); if (Math.abs(tx - RX - RW / 2) < RW + 8) continue;
+      bx.fillStyle = "#1e4a50"; bx.fillRect(tx, WH - gh - 2, 1, 2);
+      bx.fillStyle = "#38b764"; bx.fillRect(tx - 2, WH - gh - 6, 5, 4); bx.fillRect(tx - 1, WH - gh - 8, 3, 2);
     }
-    const padX = RX - 3; bx.fillStyle = "#566c86"; bx.fillRect(padX, H - gh - 1, 15, 2);
-    bx.fillStyle = "#333c57"; bx.fillRect(padX - 2, H - gh - 16, 2, 16); bx.fillRect(padX, H - gh - 12, 3, 1);
+    const px = RX - 5; bx.fillStyle = "#566c86"; bx.fillRect(px, WH - gh - 2, RW + 10, 3);
+    bx.fillStyle = "#333c57"; bx.fillRect(px - 3, WH - gh - RH - 6, 3, RH + 6); bx.fillRect(px, WH - gh - RH + 4, 5, 2); bx.fillRect(px, WH - gh - 10, 5, 2);
   }
   addEventListener("resize", size);
 
   function draw(){
     t++;
-    rocketF += (targetF - rocketF) * (reduced ? 1 : .04);
-    if (Math.abs(targetF - rocketF) < .001) rocketF = targetF;
+    rocketF += (targetF - rocketF) * (reduced ? 1 : .03);
+    if (Math.abs(targetF - rocketF) < .0005) rocketF = targetF;
     const climbing = targetF - rocketF > .002;
-    cx.drawImage(bg, 0, 0);
-    for (let i = 0; i < 80; i += 3) if (((t >> 4) + i) % 5 === 0){ cx.fillStyle = "#1a1c2c"; cx.fillRect(Math.floor(rnd(i) * W), Math.floor(rnd(i + 999) * H * .5), 1, 1); }
-    const nc = Math.max(4, Math.round(W / 45));
+    const ryW = worldY(rocketF);
+    cam = Math.max(0, Math.min(WH - H, ryW - cruise())); // world y at the top of the screen
+    cx.drawImage(bg, 0, -cam);
+    // twinkle
+    for (let i = 0; i < 120; i += 3) if (((t >> 4) + i) % 5 === 0){ cx.fillStyle = "#1a1c2c"; cx.fillRect(Math.floor(rnd(i) * W), Math.floor(rnd(i + 999) * WH * .4) - cam, 1, 1); }
+    // clouds live in the lower part of the world and scroll past
+    const nc = Math.max(8, Math.round(W / 20));
     for (let i = 0; i < nc; i++){
-      const cy = Math.round(H * (.55 + rnd(i + 3) * .25)), w = 12 + Math.round(rnd(i+5) * 14);
+      const cy = Math.round(WH * (.55 + rnd(i + 3) * .35)) - cam, w = 12 + Math.round(rnd(i+5) * 16);
+      if (cy < -6 || cy > H + 4) continue;
       const x0 = Math.round(((rnd(i+11) * (W + w) + t * (.03 + rnd(i) * .05)) % (W + w)) - w);
       cx.fillStyle = "#f4f4f4";
       cx.fillRect(x0, cy, w, 3); cx.fillRect(x0 + 2, cy - 2, w - 5, 2); cx.fillRect(x0 + 5, cy - 4, Math.max(3, w - 12), 2);
       cx.fillStyle = "#94b0c2"; cx.fillRect(x0 + 1, cy + 3, w - 2, 1);
     }
-    const k = gemFlight ? Math.max(0, (rocketF - .7) / .3) : 0;
-    const rx = Math.round(RX + (MX - MR - 12 - RX) * k * k) + (shake > 0 ? (t % 2 ? 1 : -1) : 0);
-    const ry = Math.round(fToY(rocketF) * (1 - k) + (MY - 6) * k);
+    // rocket (screen coords); a moonshot curves it over to land beside the moon
+    const k = gemFlight ? Math.max(0, (rocketF - .85) / .15) : 0;
+    const rx = Math.round(RX + (MX - MR - RW - 4 - RX) * k * k) + (shake > 0 ? (t % 2 ? 2 : -2) : 0);
+    const ry = Math.round((ryW - cam) * (1 - k) + (MY - RH / 2 - cam) * k);
     if (shake > 0) shake--;
-    if (climbing && !reduced && t % 2 === 0) parts.push({x: rx + 3 + Math.floor(Math.random()*3), y: ry + ROCKET.length + 3, life: 40});
+    if (climbing && !reduced && t % 2 === 0) parts.push({x: rx + RW / 2 - 3 + Math.random() * 5, y: ry + RH + 6 + cam, life: 45});
     for (let i = parts.length - 1; i >= 0; i--){
-      const p = parts[i]; p.life--; p.y += .15; p.x += (Math.random() - .5) * .4;
+      const p = parts[i]; p.life--; p.x += (Math.random() - .5) * .5;
       if (p.life <= 0){ parts.splice(i,1); continue; }
-      cx.fillStyle = p.life > 28 ? "#f4f4f4" : p.life > 14 ? "#c2c3c7" : "#94b0c2"; cx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+      cx.fillStyle = p.life > 30 ? "#f4f4f4" : p.life > 15 ? "#c2c3c7" : "#94b0c2"; cx.fillRect(Math.round(p.x), Math.round(p.y - cam), 3, 3);
     }
     const flameLen = climbing ? 4 + (t % 3) : (rocketF > 0 ? 2 + (t % 2) : 0);
     for (let i = 0; i < flameLen; i++){
       cx.fillStyle = i < 1 ? "#ffcd75" : i < 3 ? "#feae34" : "#e43b44";
-      const w = i < 2 ? 3 : 1; cx.fillRect(rx + 4 - (w >> 1), ry + ROCKET.length - 1 + i, w, 1);
+      const w = (i < 2 ? 3 : 1) * RS; cx.fillRect(rx + RW / 2 - w / 2, ry + RH - RS + i * RS, w, RS);
     }
-    ROCKET.forEach((row, y) => [...row].forEach((c, x) => { if (PAL[c]){ cx.fillStyle = PAL[c]; cx.fillRect(rx + x, ry + y, 1, 1); } }));
+    ROCKET.forEach((row, y) => [...row].forEach((c, x) => { if (PAL[c]){ cx.fillStyle = PAL[c]; cx.fillRect(rx + x * RS, ry + y * RS, RS, RS); } }));
     requestAnimationFrame(draw);
   }
 
@@ -338,13 +343,14 @@
       const tr = TIERS[a.tier];
       S.score += tr.pts; if (a.gem) S.gems++;
       flash(a.gem ? `MOONSHOT! +${tr.pts} km` : `${tr.label}! +${tr.pts} km`);
+      endRound();
     } else {
-      round.picks.push({input, idx:null});
       shake = 24;
-      flash(`Misfire: not on the list.`);
+      flash(`Misfire: “${esc(input)}” isn't on the list. Try again.`);
+      $("guess").select();
+      return;
     }
     $("guess").value = "";
-    if (round.picks.length >= PICKS) endRound();
     save(); render();
   }
 
@@ -358,7 +364,6 @@
     $("meta").textContent = `Flight ${S.rounds + (round.done ? 0 : 1)} · Question ${BANK.length - S.queue.length}/${BANK.length}`;
     $("prompt").textContent = q.q;
     $("play").hidden = round.done;
-    $("fuel").innerHTML = Array.from({length:PICKS}, (_, i) => `<i class="${i < round.picks.length ? "used" : ""}"></i>`).join("");
     $("picks").innerHTML = round.picks.map(p => {
       if (p.idx == null) return `<li class="t-miss">${esc(p.input)} <b>0</b></li>`;
       const a = q.answers[p.idx];
@@ -378,7 +383,7 @@
     const pts = roundPoints(), gem = q.answers.find(a => a.gem);
     const mine = new Set(round.picks.map(p => p.idx));
     const gotGem = mine.has(q.answers.indexOf(gem));
-    const verdict = gotGem ? "Touchdown on the moon!" : pts >= 200 ? "Escape velocity!" : pts >= 100 ? "Into orbit!" : pts >= 50 ? "Above the clouds." : "Barely off the pad.";
+    const verdict = gotGem ? "Touchdown on the moon!" : pts >= 100 ? "Into orbit!" : pts >= 50 ? "Stratosphere!" : pts >= 25 ? "Through the clouds." : pts > 0 ? "Barely cleared the trees." : "Still on the pad.";
     const chips = q.answers.map((a, i) => `<span class="chip t-${a.tier} ${mine.has(i) ? "mine" : ""}" title="${TIERS[a.tier].label}">${esc(title(a.name))}</span>`).join("");
     return `<div class="result">
       <h2>${verdict} ${pts} km</h2>
