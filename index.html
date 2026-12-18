@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Deep Cut: the rarer, the better</title>
+<meta name="claude:search" content="Deep Cut is an endless word trivia game where you name answers to prompts like Name a fruit or Name a capital city, and rarer answers score more points. You get three picks per question, with tiers from Common to Deep cut and one hidden gem answer. Questions never repeat until every one has been played. Similar to rarity-based guessing games and Pointless-style quizzes.">
 <style>
-  :root{
-    --paper:#f4efe4; --ink:#1d1b18; --muted:#6f685c; --line:#d8cfbd; --card:#fffaf0;
+  :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+  :root{color-scheme:light dark;
+    --paper:light-dark(#f4efe4,#1a1815); --ink:light-dark(#1d1b18,#f1ebde); --muted:light-dark(#6f685c,#a8a092); --line:light-dark(#d8cfbd,#3a362f); --card:light-dark(#fffaf0,#24211c); --field:light-dark(#fff,#2b2822);
     --common:#8a8478; --uncommon:#3d7a4f; --rare:#2f5fa8; --deep:#7a3fa0; --gem:#c4581b; --miss:#a23b3b;
   }
   *{box-sizing:border-box}
@@ -24,7 +26,7 @@
   h1.prompt{font-size:34px;line-height:1.15;margin:0 0 6px}
   .hint{color:var(--muted);margin:0 0 18px;font-size:15px}
   form{display:flex;gap:8px}
-  input[type=text]{flex:1;font:inherit;font-size:19px;padding:12px 14px;border:2px solid var(--ink);background:#fff;border-radius:4px;outline:none}
+  input[type=text]{flex:1;font:inherit;font-size:19px;padding:12px 14px;border:2px solid var(--ink);background:var(--field);color:var(--ink);border-radius:4px;outline:none}
   input[type=text]:focus{box-shadow:4px 4px 0 var(--ink)}
   button{font:700 15px ui-monospace,Menlo,Consolas,monospace;padding:12px 16px;border:2px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:4px;cursor:pointer;text-transform:uppercase;letter-spacing:.05em}
   button.ghost{background:transparent;color:var(--ink)}
@@ -49,7 +51,7 @@
   details{margin-top:12px}
   summary{cursor:pointer;font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
   .all{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:260px;overflow:auto}
-  .chip{font-size:13px;padding:3px 8px;border-radius:3px;border:1px solid var(--line);background:#fff;border-left:4px solid var(--c)}
+  .chip{font-size:13px;padding:3px 8px;border-radius:3px;border:1px solid var(--line);background:var(--field);border-left:4px solid var(--c)}
   .chip.mine{background:var(--ink);color:var(--paper)}
   .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:26px}
   .legend .badge{font-weight:400}
@@ -167,10 +169,12 @@
   let S = load();
   function load(){
     try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && Array.isArray(s.queue)) return s; } catch(e){}
+    try { const s = window.claude?.hot?.data; if (s && Array.isArray(s.queue)) return s; } catch(e){}
     return fresh();
   }
   function fresh(){ return {queue:shuffle(BANK.map(b => b.id)), score:0, rounds:0, gems:0, best:0, cycles:0, current:null}; }
-  function save(){ localStorage.setItem(STORE, JSON.stringify(S)); }
+  function save(){ try { localStorage.setItem(STORE, JSON.stringify(S)); } catch(e){} }
+  try { window.claude?.hot?.snapshot?.(() => S); } catch(e){}
   function shuffle(arr){ for (let i = arr.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [arr[i],arr[j]] = [arr[j],arr[i]]; } return arr; }
 
   // Keep queue valid if the bank changed
@@ -276,7 +280,13 @@
   $("form").addEventListener("submit", submit);
   $("result").addEventListener("click", e => { if (e.target.id === "nextBtn") nextQuestion(); });
   $("skip").addEventListener("click", () => { if (!round.done){ finish(); save(); render(); } else nextQuestion(); });
-  $("reset").addEventListener("click", () => { if (confirm("Reset score and question history?")){ S = fresh(); save(); nextQuestion(); } });
+  $("reset").addEventListener("click", () => {
+    flash(`Reset score and question history? <a id="yesReset" style="cursor:pointer;text-decoration:underline">Yes, reset</a> · <a id="noReset" style="cursor:pointer;text-decoration:underline">Cancel</a>`);
+  });
+  $("flash").addEventListener("click", e => {
+    if (e.target.id === "yesReset"){ S = fresh(); round = null; save(); nextQuestion(); flash("Progress reset."); }
+    if (e.target.id === "noReset") flash("");
+  });
 
   if (S.current && S.current.id != null){ round = S.current; render(); } else nextQuestion();
 })();
