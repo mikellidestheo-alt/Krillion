@@ -3,129 +3,162 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Deep Cut: the rarer, the better</title>
-<meta name="claude:search" content="Deep Cut is an endless word trivia game where you name answers to prompts like Name a fruit or Name a capital city, and rarer answers score more points. You get three picks per question, with tiers from Common to Deep cut and one hidden gem answer. Questions never repeat until every one has been played. Similar to rarity-based guessing games and Pointless-style quizzes.">
+<title>Moonshot: the rarer, the higher</title>
+<meta name="claude:search" content="Moonshot is an endless pixel-art word trivia game where you name answers to prompts like Name a fruit or Name a capital city. Rarer answers launch a pixel rocket higher, from the treetops through the clouds and stratosphere into orbit, and one hidden answer per question is a moonshot. Three picks per question, and questions never repeat until every one has been played. Similar to rarity-based guessing games and retro 8-bit arcade quizzes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 <style>
-  :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
   :root{color-scheme:light dark;
-    --paper:light-dark(#f4efe4,#1a1815); --ink:light-dark(#1d1b18,#f1ebde); --muted:light-dark(#6f685c,#a8a092); --line:light-dark(#d8cfbd,#3a362f); --card:light-dark(#fffaf0,#24211c); --field:light-dark(#fff,#2b2822);
-    --common:#8a8478; --uncommon:#3d7a4f; --rare:#2f5fa8; --deep:#7a3fa0; --gem:#c4581b; --miss:#a23b3b;
+    --bg:light-dark(#94b0c2,#0e0f1a); --panel:light-dark(#f4f4f4,#1a1c2c); --ink:light-dark(#1a1c2c,#f4f4f4);
+    --muted:light-dark(#566c86,#94b0c2); --edge:light-dark(#1a1c2c,#000); --field:light-dark(#fff,#262b44);
+    --red:#e43b44; --t-common:#8b9bb4; --t-uncommon:#38b764; --t-rare:#41a6f6; --t-deep:#b55088; --t-gem:#feae34; --t-miss:#5d275d;
+    --px:"Press Start 2P",ui-monospace,monospace; --body:"VT323",ui-monospace,monospace;
   }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 Georgia,"Iowan Old Style","Palatino Linotype",serif;min-height:100vh}
-  .wrap{max-width:640px;margin:0 auto;padding:24px 18px 60px}
-  header{display:flex;align-items:baseline;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:10px;margin-bottom:22px}
-  .logo{font-size:30px;font-weight:700;letter-spacing:-.5px}
-  .logo span{font-style:italic;color:var(--gem)}
-  .tag{font:13px/1.2 ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:22px}
-  .stat{border:1px solid var(--line);background:var(--card);padding:8px 10px;border-radius:4px}
-  .stat b{display:block;font:700 20px/1.1 ui-monospace,Menlo,Consolas,monospace}
-  .stat small{font:11px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-  .meta{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
-  h1.prompt{font-size:34px;line-height:1.15;margin:0 0 6px}
-  .hint{color:var(--muted);margin:0 0 18px;font-size:15px}
-  form{display:flex;gap:8px}
-  input[type=text]{flex:1;font:inherit;font-size:19px;padding:12px 14px;border:2px solid var(--ink);background:var(--field);color:var(--ink);border-radius:4px;outline:none}
-  input[type=text]:focus{box-shadow:4px 4px 0 var(--ink)}
-  button{font:700 15px ui-monospace,Menlo,Consolas,monospace;padding:12px 16px;border:2px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:4px;cursor:pointer;text-transform:uppercase;letter-spacing:.05em}
-  button.ghost{background:transparent;color:var(--ink)}
-  button:disabled{opacity:.4;cursor:default}
-  .picks{display:flex;gap:8px;margin:14px 0 4px}
-  .pip{flex:1;height:8px;border-radius:2px;background:var(--line)}
-  .pip.used{background:var(--ink)}
-  .flash{min-height:24px;margin:8px 0;font-size:15px;color:var(--muted)}
-  ul.guesses{list-style:none;padding:0;margin:10px 0 0}
-  ul.guesses li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:8px;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:4px;animation:pop .25s ease-out}
-  @keyframes pop{from{transform:translateY(6px);opacity:0}to{transform:none;opacity:1}}
-  .gword{font-size:18px}
-  .gword small{display:block;color:var(--muted);font-size:12px}
-  .badge{font:700 11px ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.08em;color:#fff;background:var(--c);padding:4px 7px;border-radius:3px;white-space:nowrap}
-  .right{display:flex;align-items:center;gap:10px}
-  .pts{font:700 16px ui-monospace,Menlo,Consolas,monospace;min-width:54px;text-align:right}
-  .t-common{--c:var(--common)} .t-uncommon{--c:var(--uncommon)} .t-rare{--c:var(--rare)} .t-deep{--c:var(--deep)} .t-gem{--c:var(--gem)} .t-miss{--c:var(--miss)}
-  .result{margin-top:22px;border:2px solid var(--ink);background:var(--card);padding:16px;border-radius:4px}
-  .result h2{margin:0 0 4px;font-size:22px}
-  .result .gemline{margin:10px 0;padding:10px 12px;border:1px dashed var(--gem);color:var(--gem);border-radius:4px}
-  .result .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
-  details{margin-top:12px}
-  summary{cursor:pointer;font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
-  .all{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:260px;overflow:auto}
-  .chip{font-size:13px;padding:3px 8px;border-radius:3px;border:1px solid var(--line);background:var(--field);border-left:4px solid var(--c)}
-  .chip.mine{background:var(--ink);color:var(--paper)}
-  .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:26px}
-  .legend .badge{font-weight:400}
-  footer{margin-top:30px;font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font:22px/1.2 var(--body);overflow-x:clip;
+    background-image:linear-gradient(rgba(0,0,0,.05) 2px,transparent 2px);background-size:100% 4px}
+  .wrap{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  .logo{font:22px/1 var(--px);color:var(--ink);text-shadow:3px 3px 0 var(--red);letter-spacing:1px}
+  .tag{font:10px/1.4 var(--px);color:var(--muted)}
+  .box{background:var(--panel);border:4px solid var(--edge);box-shadow:6px 6px 0 var(--edge)}
+  .game{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:22px;align-items:start}
+  .sky{position:relative;height:min(78vh,680px);overflow:hidden;padding:0}
+  .sky canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+  .readout{position:absolute;left:8px;right:8px;top:8px;display:flex;justify-content:space-between;gap:6px;font:9px/1.5 var(--px);color:#f4f4f4;text-shadow:2px 2px 0 #1a1c2c;pointer-events:none}
+  .zone{position:absolute;left:8px;bottom:8px;font:9px/1.4 var(--px);color:#f4f4f4;text-shadow:2px 2px 0 #1a1c2c;pointer-events:none}
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:20px}
+  .stat{padding:8px 10px;box-shadow:4px 4px 0 var(--edge)}
+  .stat small{display:block;font:8px/1.4 var(--px);color:var(--muted)}
+  .stat b{display:block;font:16px/1.4 var(--px);margin-top:4px;overflow-wrap:anywhere}
+  .card{padding:18px}
+  .meta{font:9px/1.6 var(--px);color:var(--muted);margin-bottom:10px}
+  h1{font:clamp(16px,2.6vw,24px)/1.4 var(--px);margin:0 0 10px}
+  .hint{color:var(--muted);margin:0 0 16px}
+  .hint b{color:var(--t-gem);text-shadow:1px 1px 0 var(--edge)}
+  form{display:flex;gap:10px;flex-wrap:wrap}
+  input[type=text]{flex:1 1 220px;font:26px/1 var(--body);padding:10px 12px;border:4px solid var(--edge);background:var(--field);color:var(--ink);outline:none;border-radius:0;min-height:52px}
+  input[type=text]:focus{box-shadow:4px 4px 0 var(--red)}
+  button{font:11px/1 var(--px);padding:14px 16px;min-height:52px;border:4px solid var(--edge);background:var(--red);color:#fff;cursor:pointer;box-shadow:4px 4px 0 var(--edge);border-radius:0}
+  button:active{transform:translate(4px,4px);box-shadow:none}
+  button:focus-visible,a:focus-visible{outline:3px dashed var(--t-gem);outline-offset:3px}
+  .fuel{display:flex;align-items:center;gap:8px;margin:16px 0 4px;font:8px var(--px);color:var(--muted)}
+  .cell{flex:1;height:14px;border:3px solid var(--edge);background:var(--t-gem)}
+  .cell.used{background:transparent}
+  .flash{min-height:28px;margin:8px 0}
+  .flash a{color:inherit;cursor:pointer;text-decoration:underline}
+  ul.guesses{list-style:none;padding:0;margin:8px 0 0}
+  ul.guesses li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;margin-bottom:10px;background:var(--field);border:3px solid var(--edge);border-left:12px solid var(--c);animation:pop .2s steps(3)}
+  @keyframes pop{from{transform:translateY(8px)}to{transform:none}}
+  .gword{font-size:26px;line-height:1}
+  .gword small{display:block;color:var(--muted);font-size:18px}
+  .right{display:flex;align-items:center;gap:10px;flex:none}
+  .badge{font:8px/1 var(--px);color:#1a1c2c;background:var(--c);padding:6px;border:2px solid var(--edge);white-space:nowrap}
+  .pts{font:12px var(--px);min-width:54px;text-align:right}
+  .t-common{--c:var(--t-common)}.t-uncommon{--c:var(--t-uncommon)}.t-rare{--c:var(--t-rare)}.t-deep{--c:var(--t-deep)}.t-gem{--c:var(--t-gem)}.t-miss{--c:var(--t-miss)}
+  .t-miss .badge,.t-deep .badge{color:#fff}
+  .result{margin-top:18px;padding:16px;border:4px solid var(--edge);background:var(--field)}
+  .result h2{font:13px/1.5 var(--px);margin:0 0 10px}
+  .gemline{margin:10px 0;padding:10px;border:3px dashed var(--t-gem)}
+  .gemline b{color:var(--t-gem);text-shadow:1px 1px 0 var(--edge)}
+  .result .row{margin-top:14px}
+  details{margin-top:10px}
+  summary{cursor:pointer;font:9px/1.6 var(--px);color:var(--muted)}
+  .all{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:240px;overflow:auto}
+  .chip{font-size:20px;line-height:1;padding:3px 7px;border:2px solid var(--edge);border-left:8px solid var(--c);background:var(--panel)}
+  .chip.mine{background:var(--ink);color:var(--panel)}
+  .legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+  footer{margin-top:18px;font:8px/1.8 var(--px);color:var(--muted);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
   footer a{color:inherit;cursor:pointer;text-decoration:underline}
-  @media (max-width:480px){h1.prompt{font-size:27px}.stats{grid-template-columns:repeat(2,1fr)}form{flex-direction:column}}
+  @media (max-width:760px){
+    .game{grid-template-columns:minmax(0,1fr)}
+    .sky{height:300px}
+    .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .logo{font-size:17px}
+    form button{flex:1 1 100%}
+  }
+  @media (prefers-reduced-motion:reduce){ul.guesses li{animation:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div class="logo">Deep <span>Cut</span></div>
-    <div class="tag">the rarer, the better</div>
+    <div class="logo">MOONSHOT</div>
+    <div class="tag">The rarer the answer, the higher you fly</div>
   </header>
 
-  <div class="stats">
-    <div class="stat"><small>Score</small><b id="sScore">0</b></div>
-    <div class="stat"><small>Round</small><b id="sRound">1</b></div>
-    <div class="stat"><small>Gems</small><b id="sGems">0</b></div>
-    <div class="stat"><small>Best round</small><b id="sBest">0</b></div>
+  <div class="game">
+    <div class="sky box" aria-label="Rocket altitude for this round">
+      <canvas id="sky"></canvas>
+      <div class="readout"><span id="alt">ALT 0 km</span><span id="flight">Flight 1</span></div>
+      <div class="zone" id="zone">On the pad</div>
+    </div>
+
+    <div>
+      <div class="stats">
+        <div class="stat box"><small>Total altitude</small><b id="sScore">0</b></div>
+        <div class="stat box"><small>Flights</small><b id="sRound">1</b></div>
+        <div class="stat box"><small>Moonshots</small><b id="sGems">0</b></div>
+        <div class="stat box"><small>Best flight</small><b id="sBest">0</b></div>
+      </div>
+
+      <div class="card box">
+        <div class="meta" id="meta"></div>
+        <h1 id="prompt">…</h1>
+        <p class="hint">3 picks of fuel. Obvious answers barely clear the treetops, rare ones reach orbit, and one hidden answer per question is a <b>moonshot</b>.</p>
+        <form id="form" autocomplete="off">
+          <input id="guess" type="text" placeholder="Type an answer…" aria-label="Your answer" autofocus>
+          <button id="go" type="submit">Launch</button>
+        </form>
+        <div class="fuel" id="fuel"></div>
+        <div class="flash" id="flash" aria-live="polite"></div>
+        <ul class="guesses" id="guesses"></ul>
+        <div id="result"></div>
+      </div>
+
+      <div class="legend">
+        <span class="badge t-common">Treetops +10</span>
+        <span class="badge t-uncommon">Clouds +25</span>
+        <span class="badge t-rare">Stratosphere +50</span>
+        <span class="badge t-deep">Orbit +100</span>
+        <span class="badge t-gem">Moonshot +250</span>
+      </div>
+
+      <footer>
+        <span id="bankInfo"></span>
+        <span><a id="skip" tabindex="0">Skip question</a> · <a id="reset" tabindex="0">Reset progress</a></span>
+      </footer>
+    </div>
   </div>
-
-  <div class="meta" id="meta"></div>
-  <h1 class="prompt" id="prompt">…</h1>
-  <p class="hint">You get 3 picks. Obvious answers score little, deep cuts score big, and one hidden <b style="color:var(--gem)">gem</b> per question scores the most.</p>
-
-  <form id="form" autocomplete="off">
-    <input id="guess" type="text" placeholder="Type an answer…" autofocus>
-    <button id="go" type="submit">Pick</button>
-  </form>
-  <div class="picks" id="pips"></div>
-  <div class="flash" id="flash"></div>
-  <ul class="guesses" id="guesses"></ul>
-  <div id="result"></div>
-
-  <div class="legend">
-    <span class="badge t-common">Common 10</span>
-    <span class="badge t-uncommon">Uncommon 25</span>
-    <span class="badge t-rare">Rare 50</span>
-    <span class="badge t-deep">Deep cut 100</span>
-    <span class="badge t-gem">Gem 250</span>
-  </div>
-
-  <footer>
-    <span id="bankInfo"></span>
-    <span><a id="skip">skip question</a> · <a id="reset">reset progress</a></span>
-  </footer>
 </div>
 
 <script src="data.js"></script>
 <script>
-(() => {
+{
   const PICKS = 3;
   const TIERS = {
-    common:{label:"Common",pts:10}, uncommon:{label:"Uncommon",pts:25},
-    rare:{label:"Rare",pts:50}, deep:{label:"Deep cut",pts:100}, gem:{label:"Gem",pts:250},
-    miss:{label:"Not listed",pts:0}
+    common:{label:"Treetops",pts:10}, uncommon:{label:"Clouds",pts:25},
+    rare:{label:"Stratosphere",pts:50}, deep:{label:"Orbit",pts:100}, gem:{label:"Moonshot",pts:250},
+    miss:{label:"Misfire",pts:0}
   };
-  const STORE = "deepcut.v1";
+  const STORE = "deepcut.v1"; // kept so existing progress still loads
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const norm = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
     .replace(/[’'`]/g,"").replace(/&/g," and ").replace(/[^a-z0-9+#]+/g," ").trim()
     .replace(/^(the|a|an) /,"");
 
-  // Build answer sets once
   const BANK = window.QUESTIONS.map((item, qi) => {
     const seen = new Set(); const answers = [];
     item.a.split("|").forEach(raw => {
       const gem = raw.startsWith("*");
       const names = raw.replace(/^\*/,"").split("=").map(s => s.trim()).filter(Boolean);
       const keys = names.map(norm);
-      if (keys.some(k => seen.has(k))) return; // drop duplicate entries
+      if (keys.some(k => seen.has(k))) return;
       keys.forEach(k => seen.add(k));
-      answers.push({name:names[0], aliases:names.slice(1), keys, gem});
+      answers.push({name:names[0], keys, gem});
     });
     const n = answers.length;
     answers.forEach((a, i) => {
@@ -152,9 +185,8 @@
 
   function match(q, input){
     const k = norm(input); if (!k) return null;
-    const kNoSpace = k.replace(/ /g,"");
-    for (const a of q.answers) if (a.keys.some(x => x === k || x.replace(/ /g,"") === kNoSpace)) return a;
-    // forgiving plural / typo match for longer words only
+    const kn = k.replace(/ /g,"");
+    for (const a of q.answers) if (a.keys.some(x => x === k || x.replace(/ /g,"") === kn)) return a;
     let best = null, bestD = 99;
     for (const a of q.answers) for (const x of a.keys){
       if (x.length < 5 || k.length < 4) continue;
@@ -165,27 +197,134 @@
     return best;
   }
 
-  // ---------- persistent state ----------
-  let S = load();
+  // ---------- state ----------
+  const shuffle = arr => { for (let i = arr.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [arr[i],arr[j]] = [arr[j],arr[i]]; } return arr; };
+  const fresh = () => ({queue:shuffle(BANK.map(b => b.id)), score:0, rounds:0, gems:0, best:0, cycles:0, current:null});
   function load(){
     try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && Array.isArray(s.queue)) return s; } catch(e){}
     try { const s = window.claude?.hot?.data; if (s && Array.isArray(s.queue)) return s; } catch(e){}
     return fresh();
   }
-  function fresh(){ return {queue:shuffle(BANK.map(b => b.id)), score:0, rounds:0, gems:0, best:0, cycles:0, current:null}; }
-  function save(){ try { localStorage.setItem(STORE, JSON.stringify(S)); } catch(e){} }
+  let S = load();
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch(e){} };
   try { window.claude?.hot?.snapshot?.(() => S); } catch(e){}
-  function shuffle(arr){ for (let i = arr.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [arr[i],arr[j]] = [arr[j],arr[i]]; } return arr; }
 
-  // Keep queue valid if the bank changed
   const validIds = new Set(BANK.map(b => b.id));
   S.queue = S.queue.filter(id => validIds.has(id));
   if (S.current && !validIds.has(S.current.id)) S.current = null;
 
-  // ---------- round ----------
   const $ = id => document.getElementById(id);
-  let round; // {id, picks:[{input, answerIdx|null}], done}
+  let round;
 
+  // ---------- sky / rocket ----------
+  const cv = $("sky"), cx = cv.getContext("2d");
+  const PX = 4, MAXALT = 450;
+  let W = 60, H = 150, rocketF = 0, targetF = 0, shake = 0, t = 0;
+  const parts = [];
+  const altToF = a => Math.sqrt(Math.min(a, MAXALT) / MAXALT);
+  const ZONES = [[0,"On the pad"],[1,"Treetops"],[25,"Cloud layer"],[75,"Stratosphere"],[175,"Low orbit"],[300,"Deep space"],[450,"Moon reached!"]];
+  const SKY = ["#73eff7","#41a6f6","#3b5dc9","#29366f","#1a1c2c","#0e0f1a"];
+  const ROCKET = [
+    "....r....",
+    "...rrr...",
+    "...rwr...",
+    "..rwwwr..",
+    "..wwbww..",
+    "..wbcbw..",
+    "..wwbww..",
+    "..wwwww..",
+    "..wwwww..",
+    ".rwwrwwr.",
+    "rrwwrwwrr",
+    "rr.ggg.rr",
+    "r.......r"];
+  const PAL = {r:"#e43b44",w:"#f4f4f4",b:"#3b5dc9",c:"#73eff7",g:"#566c86"};
+  const rnd = (i) => { const x = Math.sin(i*127.1+311.7)*43758.5453; return x - Math.floor(x); };
+
+  const bg = document.createElement("canvas"), bx = bg.getContext("2d");
+  const BAYER = [[0,.5],[.75,.25]];
+  function size(){
+    W = Math.max(30, Math.round(cv.clientWidth / PX));
+    H = Math.max(40, Math.round(cv.clientHeight / PX));
+    cv.width = bg.width = W; cv.height = bg.height = H;
+    paintBg();
+  }
+  const groundH = () => Math.max(6, Math.round(H * .06));
+  const fToY = f => { const top = 26, bottom = H - groundH() - ROCKET.length; return Math.round(bottom - f * (bottom - top)); };
+
+  function paintBg(){
+    const n = SKY.length;
+    for (let y = 0; y < H; y++){
+      const pos = (1 - y / H) * (n - 1), i = Math.floor(pos);
+      const frac = Math.max(0, (pos - i - .55) / .45); // dither only near the top of each band
+      for (let x = 0; x < W; x++){
+        bx.fillStyle = SKY[Math.min(n - 1, i + (frac > BAYER[y % 2][x % 2] ? 1 : 0))];
+        bx.fillRect(x, y, 1, 1);
+      }
+    }
+    for (let i = 0; i < 60; i++){
+      bx.fillStyle = i % 7 === 0 ? "#feae34" : "#f4f4f4";
+      bx.fillRect(Math.floor(rnd(i) * W), Math.floor(rnd(i + 99) * H * .5), 1, 1);
+    }
+    const mr = Math.max(5, Math.round(W * .12)), mx = W - mr - 4, my = mr + 14;
+    for (let y = -mr; y <= mr; y++) for (let x = -mr; x <= mr; x++){
+      const d = x*x + y*y; if (d > mr*mr) continue;
+      const crater = (x + mr*.3)**2 + (y - mr*.2)**2 < (mr*.25)**2 || (x - mr*.35)**2 + (y + mr*.35)**2 < (mr*.18)**2;
+      bx.fillStyle = crater ? "#c2c3c7" : d > (mr-1)**2 ? "#94b0c2" : "#f4f4f4";
+      bx.fillRect(mx + x, my + y, 1, 1);
+    }
+    const gh = groundH();
+    bx.fillStyle = "#38b764"; bx.fillRect(0, H - gh, W, gh);
+    bx.fillStyle = "#257179"; bx.fillRect(0, H - gh + 2, W, gh - 2);
+    for (let x = 0; x < W; x += 6){ bx.fillStyle = "#a7f070"; bx.fillRect(x, H - gh, 2, 1); }
+    for (let i = 0; i < 6; i++){ const tx = Math.floor(rnd(i+40) * W); if (Math.abs(tx - W/2) < 10) continue; bx.fillStyle = "#257179"; bx.fillRect(tx-1, H-gh-4, 3, 4); bx.fillRect(tx, H-gh-6, 1, 2); }
+    const padX = Math.round(W/2) - 7; bx.fillStyle = "#566c86"; bx.fillRect(padX, H - gh - 1, 15, 2);
+    bx.fillStyle = "#333c57"; bx.fillRect(padX - 2, H - gh - 14, 2, 14);
+  }
+  const ro = new ResizeObserver(size); ro.observe(cv);
+
+  function draw(){
+    t++;
+    rocketF += (targetF - rocketF) * (reduced ? 1 : .045);
+    if (Math.abs(targetF - rocketF) < .001) rocketF = targetF;
+    const climbing = targetF - rocketF > .002;
+    cx.drawImage(bg, 0, 0);
+    for (let i = 0; i < 60; i += 5) if (((t >> 4) + i) % 4 === 0){ cx.fillStyle = "#1a1c2c"; cx.fillRect(Math.floor(rnd(i) * W), Math.floor(rnd(i + 99) * H * .5), 1, 1); }
+    // clouds
+    for (let i = 0; i < 4; i++){
+      const cy = Math.round(H * (.62 + i * .06)), w = 10 + Math.round(rnd(i+5) * 10);
+      const cxp = Math.round(((rnd(i+11) * W + t * (.05 + i * .02)) % (W + w)) - w);
+      cx.fillStyle = "#f4f4f4";
+      cx.fillRect(cxp, cy, w, 3); cx.fillRect(cxp + 2, cy - 2, w - 5, 2); cx.fillRect(cxp + 4, cy - 3, w - 10 > 2 ? w - 10 : 2, 1);
+      cx.fillStyle = "#94b0c2"; cx.fillRect(cxp + 1, cy + 3, w - 2, 1);
+    }
+    // rocket
+    const rx = Math.round(W/2) - 4 + (shake > 0 ? (t % 2 ? 1 : -1) : 0), ry = fToY(rocketF);
+    if (shake > 0) shake--;
+    const flameLen = climbing ? 4 + (t % 3) : (rocketF > 0 ? 2 + (t % 2) : 0);
+    if (climbing && !reduced && t % 2 === 0) parts.push({x: rx + 3 + Math.floor(Math.random()*3), y: ry + ROCKET.length + 2, life: 26});
+    for (let i = parts.length - 1; i >= 0; i--){
+      const p = parts[i]; p.life--; p.y += .25; if (p.life <= 0){ parts.splice(i,1); continue; }
+      cx.fillStyle = p.life > 18 ? "#f4f4f4" : p.life > 9 ? "#c2c3c7" : "#94b0c2"; cx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+    }
+    for (let i = 0; i < flameLen; i++){
+      cx.fillStyle = i < 1 ? "#ffcd75" : i < 3 ? "#feae34" : "#e43b44";
+      const w = i < 2 ? 3 : 1; cx.fillRect(rx + 4 - (w>>1), ry + ROCKET.length - 1 + i, w, 1);
+    }
+    ROCKET.forEach((row, y) => [...row].forEach((c, x) => { if (PAL[c]){ cx.fillStyle = PAL[c]; cx.fillRect(rx + x, ry + y, 1, 1); } }));
+    requestAnimationFrame(draw);
+  }
+
+  function updateSky(){
+    const alt = round ? roundPoints() : 0;
+    targetF = altToF(alt);
+    $("alt").textContent = `ALT ${alt} km`;
+    $("flight").textContent = `Flight ${S.rounds + (round && round.done ? 0 : 1)}`;
+    let z = ZONES[0][1]; for (const [a, name] of ZONES) if (alt >= a) z = name;
+    $("zone").textContent = z;
+  }
+
+  // ---------- rounds ----------
   function nextQuestion(){
     let notice = "";
     if (!S.queue.length){
@@ -195,101 +334,100 @@
       S.cycles++;
       notice = `You've played all ${BANK.length} questions. Starting a fresh shuffle.`;
     }
-    const id = S.queue.shift();
-    round = {id, picks:[], done:false};
+    round = {id:S.queue.shift(), picks:[], done:false};
     S.current = round; save();
+    rocketF = 0; parts.length = 0;
     render(notice);
   }
 
-  function currentQ(){ return BANK[round.id]; }
+  const currentQ = () => BANK[round.id];
+  const roundPoints = () => { const q = currentQ(); return round.picks.reduce((s,p) => s + (p.idx == null ? 0 : TIERS[q.answers[p.idx].tier].pts), 0); };
 
   function submit(e){
     e.preventDefault();
-    if (round.done) { nextQuestion(); return; }
+    if (round.done){ nextQuestion(); return; }
     const input = $("guess").value.trim();
     if (!input) return;
-    const q = currentQ();
-    const a = match(q, input);
+    const q = currentQ(), a = match(q, input);
     if (a){
       const idx = q.answers.indexOf(a);
       if (round.picks.some(p => p.idx === idx)){ flash(`You already picked <b>${esc(a.name)}</b>.`); return; }
       round.picks.push({input, idx});
-      const t = TIERS[a.tier];
-      S.score += t.pts; if (a.gem) S.gems++;
-      flash(a.gem ? `💎 You found the gem!` : `${t.label}! +${t.pts}`);
+      const tr = TIERS[a.tier];
+      S.score += tr.pts; if (a.gem) S.gems++;
+      flash(a.gem ? `MOONSHOT! That was the hidden answer. +${tr.pts} km` : `${tr.label}! +${tr.pts} km`);
     } else {
       round.picks.push({input, idx:null});
-      flash(`“${esc(input)}” isn't on the list. Pick used.`);
+      shake = 24;
+      flash(`Misfire: “${esc(input)}” isn't on the list. Fuel used.`);
     }
     $("guess").value = "";
     if (round.picks.length >= PICKS) finish();
     save(); render();
   }
 
-  function finish(){
-    round.done = true; S.rounds++;
-    const pts = roundPoints(); if (pts > S.best) S.best = pts;
-  }
-  function roundPoints(){ const q = currentQ(); return round.picks.reduce((s,p) => s + (p.idx==null ? 0 : TIERS[q.answers[p.idx].tier].pts), 0); }
+  function finish(){ round.done = true; S.rounds++; const pts = roundPoints(); if (pts > S.best) S.best = pts; }
 
-  function flash(html){ $("flash").innerHTML = html; }
-  const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const flash = html => { $("flash").innerHTML = html; };
+  const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const title = s => s.replace(/(^|[\s(-])([a-z])/g, (m,p,c) => p + c.toUpperCase());
 
   function render(notice){
     const q = currentQ();
-    $("sScore").textContent = S.score;
+    $("sScore").textContent = S.score + " km";
     $("sRound").textContent = S.rounds + (round.done ? 0 : 1);
     $("sGems").textContent = S.gems;
-    $("sBest").textContent = S.best;
-    $("meta").textContent = `Question ${BANK.length - S.queue.length} of ${BANK.length}` + (S.cycles ? ` · cycle ${S.cycles+1}` : "") + ` · ${q.answers.length} accepted answers`;
+    $("sBest").textContent = S.best + " km";
+    $("meta").textContent = `Question ${BANK.length - S.queue.length} of ${BANK.length}` + (S.cycles ? ` · Cycle ${S.cycles+1}` : "") + ` · ${q.answers.length} answers`;
     $("prompt").textContent = q.q;
-    $("bankInfo").textContent = `${S.queue.length} unplayed question${S.queue.length===1?"":"s"} left in this shuffle`;
-    $("pips").innerHTML = Array.from({length:PICKS}, (_, i) => `<div class="pip ${i < round.picks.length ? "used":""}"></div>`).join("");
+    $("bankInfo").textContent = `${S.queue.length} unplayed question${S.queue.length === 1 ? "" : "s"} left`;
+    $("fuel").innerHTML = "Fuel" + Array.from({length:PICKS}, (_, i) => `<span class="cell ${i < round.picks.length ? "used" : ""}"></span>`).join("");
     $("guesses").innerHTML = round.picks.map(p => {
-      if (p.idx == null) return `<li class="t-miss"><div class="gword">${esc(p.input)}</div><span class="right"><span class="badge">Not listed</span><span class="pts">0</span></span></li>`;
-      const a = q.answers[p.idx], t = TIERS[a.tier];
+      if (p.idx == null) return `<li class="t-miss"><div class="gword">${esc(p.input)}</div><span class="right"><span class="badge">Misfire</span><span class="pts">0</span></span></li>`;
+      const a = q.answers[p.idx], tr = TIERS[a.tier];
       const sub = norm(p.input) !== a.keys[0] ? `<small>you typed “${esc(p.input)}”</small>` : "";
-      return `<li class="t-${a.tier}"><div class="gword">${esc(title(a.name))}${sub}</div><span class="right"><span class="badge">${t.label}</span><span class="pts">+${t.pts}</span></span></li>`;
+      return `<li class="t-${a.tier}"><div class="gword">${esc(title(a.name))}${sub}</div><span class="right"><span class="badge">${tr.label}</span><span class="pts">+${tr.pts}</span></span></li>`;
     }).join("");
     $("guess").disabled = round.done;
-    $("go").textContent = round.done ? "Next question →" : "Pick";
+    $("go").textContent = round.done ? "Next ▶" : "Launch";
     if (notice) flash(notice); else if (!round.picks.length) flash("");
     $("result").innerHTML = round.done ? resultHTML(q) : "";
-    if (round.done) $("go").focus(); else $("guess").focus();
+    updateSky();
+    (round.done ? $("go") : $("guess")).focus({preventScroll:true});
   }
 
   function resultHTML(q){
-    const pts = roundPoints();
-    const gem = q.answers.find(a => a.gem);
+    const pts = roundPoints(), gem = q.answers.find(a => a.gem);
     const mine = new Set(round.picks.map(p => p.idx));
-    const top = q.answers.filter(a => !a.gem).slice(0, 5).map(a => title(a.name)).join(", ");
     const gotGem = mine.has(q.answers.indexOf(gem));
-    const verdict = gotGem ? "Struck gold." : pts >= 200 ? "Deep diver." : pts >= 100 ? "Nicely obscure." : pts >= 50 ? "Getting warmer." : "Too obvious!";
-    const chips = q.answers.map((a, i) => `<span class="chip t-${a.tier} ${mine.has(i) ? "mine":""}" title="${TIERS[a.tier].label}">${esc(title(a.name))}</span>`).join("");
+    const top = q.answers.filter(a => !a.gem).slice(0, 5).map(a => title(a.name)).join(", ");
+    const verdict = gotGem ? "Touchdown on the moon!" : pts >= 200 ? "Escape velocity!" : pts >= 100 ? "Into orbit!" : pts >= 50 ? "Above the clouds." : "Barely off the pad.";
+    const chips = q.answers.map((a, i) => `<span class="chip t-${a.tier} ${mine.has(i) ? "mine" : ""}" title="${TIERS[a.tier].label}">${esc(title(a.name))}</span>`).join("");
     return `<div class="result">
-      <h2>${verdict} +${pts} this round</h2>
-      <div class="gemline">💎 The gem was <b>${esc(title(gem.name))}</b>${gotGem ? " (and you found it!)" : ""}</div>
-      <div style="color:var(--muted);font-size:15px">Most common answers: ${esc(top)}</div>
-      <details><summary>Show all ${q.answers.length} accepted answers</summary><div class="all">${chips}</div></details>
-      <div class="row"><button type="button" id="nextBtn">Next question →</button></div>
+      <h2>${verdict} ${pts} km</h2>
+      <div class="gemline">The moonshot answer was <b>${esc(title(gem.name))}</b>${gotGem ? " and you found it!" : "."}</div>
+      <div style="color:var(--muted)">Most common answers: ${esc(top)}</div>
+      <details><summary>Show all ${q.answers.length} answers</summary><div class="all">${chips}</div></details>
+      <div class="row"><button type="button" id="nextBtn">Next question ▶</button></div>
     </div>`;
   }
 
-  // ---------- wire up ----------
+  // ---------- events ----------
+  const onKey = fn => e => { if (e.type === "click" || e.key === "Enter") fn(e); };
   $("form").addEventListener("submit", submit);
   $("result").addEventListener("click", e => { if (e.target.id === "nextBtn") nextQuestion(); });
-  $("skip").addEventListener("click", () => { if (!round.done){ finish(); save(); render(); } else nextQuestion(); });
-  $("reset").addEventListener("click", () => {
-    flash(`Reset score and question history? <a id="yesReset" style="cursor:pointer;text-decoration:underline">Yes, reset</a> · <a id="noReset" style="cursor:pointer;text-decoration:underline">Cancel</a>`);
-  });
+  const skip = () => { if (!round.done){ finish(); save(); render(); } else nextQuestion(); };
+  const askReset = () => flash(`Reset altitude and question history? <a id="yesReset" tabindex="0">Yes, reset</a> · <a id="noReset" tabindex="0">Cancel</a>`);
+  ["click","keydown"].forEach(ev => { $("skip").addEventListener(ev, onKey(skip)); $("reset").addEventListener(ev, onKey(askReset)); });
   $("flash").addEventListener("click", e => {
     if (e.target.id === "yesReset"){ S = fresh(); round = null; save(); nextQuestion(); flash("Progress reset."); }
     if (e.target.id === "noReset") flash("");
   });
 
-  if (S.current && S.current.id != null){ round = S.current; render(); } else nextQuestion();
-})();
+  size();
+  if (S.current && S.current.id != null){ round = S.current; rocketF = altToF(roundPoints()); render(); } else nextQuestion();
+  requestAnimationFrame(draw);
+}
 </script>
 </body>
 </html>
