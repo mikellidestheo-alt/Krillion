@@ -173,7 +173,7 @@
 
   // ---------- state ----------
   const shuffle = arr => { for (let i = arr.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [arr[i],arr[j]] = [arr[j],arr[i]]; } return arr; };
-  const fresh = () => ({queue:shuffle(BANK.map(b => b.id)), score:0, rounds:0, gems:0, best:0, cycles:0, current:null});
+  const fresh = () => ({queue:shuffle(BANK.map(b => b.id)), score:0, rounds:0, gems:0, best:0, cycles:0, current:null, known:BANK.length});
   function load(){
     try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && Array.isArray(s.queue)) return s; } catch(e){}
     try { const s = window.claude?.hot?.data; if (s && Array.isArray(s.queue)) return s; } catch(e){}
@@ -186,6 +186,10 @@
   const validIds = new Set(BANK.map(b => b.id));
   S.queue = S.queue.filter(id => validIds.has(id));
   if (S.current && !validIds.has(S.current.id)) S.current = null;
+  // Questions added since this save was made (new ones always go at the end of data.js) join the queue.
+  const known = S.known || 36;
+  if (BANK.length > known) S.queue = shuffle([...new Set([...S.queue, ...BANK.slice(known).map(b => b.id)])]);
+  S.known = BANK.length;
 
   const $ = id => document.getElementById(id);
   let round;

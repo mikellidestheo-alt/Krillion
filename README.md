@@ -18,4 +18,4 @@ An answer that isn't on the list doesn't count, so you can try again. Your first
 
 ## Play
 
-Open `index.html` in a browser. There's no build step. To add questions, edit `data.js`.
+Open `index.html` in a browser. There's no build step. There are 105 questions. To add more, put them at the **end** of the list in `data.js`: saved games refer to questions by position, and new ones at the end join a returning player's queue.
