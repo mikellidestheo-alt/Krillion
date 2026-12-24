@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Moonshot: the rarer, the higher</title>
-<meta name="claude:search" content="Moonshot is an endless pixel-art word trivia game where you name answers to prompts like Name a fruit or Name a capital city. A full-screen pixel sky fills the page, and rarer answers launch a rocket higher, from the treetops through the clouds and stratosphere into orbit, with one hidden moonshot answer per question. One answer per question, and questions never repeat until every one has been played. Similar to rarity-based guessing games and retro 8-bit arcade quizzes.">
+<meta name="claude:search" content="Moonshot is an endless pixel-art word trivia game where you name answers to prompts like Name a fruit or Name a capital city. A full-screen pixel sky fills the page, and rarer answers launch a rocket higher, from the treetops through the clouds and stratosphere into orbit, with one hidden moonshot answer per question. Each flight is three questions, one answer each, and questions never repeat until every one has been played. Similar to rarity-based guessing games and retro 8-bit arcade quizzes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
@@ -40,7 +40,7 @@
   .picks b{font:8px/1 var(--px)}
   .t-common{--c:var(--t-common)}.t-uncommon{--c:var(--t-uncommon)}.t-rare{--c:var(--t-rare)}.t-deep{--c:var(--t-deep)}.t-gem{--c:var(--t-gem)}.t-miss{--c:var(--t-miss)}
   .result{margin-top:14px}
-  .result h2{font:clamp(12px,2vw,16px)/1.6 var(--px);margin:0 0 8px;text-shadow:3px 3px 0 var(--ink)}
+  .result h2{text-wrap:balance;font:clamp(12px,2vw,16px)/1.6 var(--px);margin:0 0 8px;text-shadow:3px 3px 0 var(--ink)}
   .result p{margin:0 0 6px;text-shadow:2px 2px 0 var(--ink)}
   .result p b{color:var(--t-gem)}
   .next{border:4px solid var(--ink);box-shadow:6px 6px 0 var(--ink);margin-top:12px;padding:0 22px}
@@ -96,7 +96,7 @@
 <div class="help" id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
   <div class="box">
     <h3 id="helpTitle">How to play</h3>
-    <div>Give one answer to each prompt. The rarer it is, the higher your rocket flies. Answers that aren't on the list don't count, so you can try again.</div>
+    <div>Each flight has three questions. Give one answer to each: the rarer it is, the higher your rocket climbs. After the third it's back to the launch pad. Answers that aren't on the list don't count, so you can try again.</div>
     <ul>
       <li class="t-common"><span>Treetops (common)</span><span>+10</span></li>
       <li class="t-uncommon"><span>Clouds</span><span>+25</span></li>
@@ -173,7 +173,7 @@
 
   // ---------- state ----------
   const shuffle = arr => { for (let i = arr.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [arr[i],arr[j]] = [arr[j],arr[i]]; } return arr; };
-  const fresh = () => ({queue:shuffle(BANK.map(b => b.id)), score:0, rounds:0, gems:0, best:0, cycles:0, current:null, known:BANK.length});
+  const fresh = () => ({queue:shuffle(BANK.map(b => b.id)), score:0, rounds:0, gems:0, best:0, cycles:0, current:null, flight:[], known:BANK.length});
   function load(){
     try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && Array.isArray(s.queue)) return s; } catch(e){}
     try { const s = window.claude?.hot?.data; if (s && Array.isArray(s.queue)) return s; } catch(e){}
@@ -190,6 +190,8 @@
   const known = S.known || 36;
   if (BANK.length > known) S.queue = shuffle([...new Set([...S.queue, ...BANK.slice(known).map(b => b.id)])]);
   S.known = BANK.length;
+  // S.flight = the finished questions of this flight, {id, idx} each (idx null = skipped). Saves from the one-question game have none.
+  if (!Array.isArray(S.flight)){ S.flight = []; if (S.current && S.current.done) S.current = null; }
 
   const $ = id => document.getElementById(id);
   let round;
@@ -197,12 +199,12 @@
   // ---------- full-screen sky with a camera that follows the rocket ----------
   const cv = $("sky"), cx = cv.getContext("2d");
   const bg = document.createElement("canvas"), bx = bg.getContext("2d");
-  const MAXALT = 250, RS = 2, RW = 9 * RS, RH = 13 * RS;
-  let PX = 4, W = 300, H = 200, WH = 800, RX = 140, MX = 250, MY = 30, MR = 8, gemFlight = false;
+  const LEGS = 3, MOONALT = 250, RS = 2, RW = 9 * RS, RH = 13 * RS;
+  let PX = 4, W = 300, H = 200, WH = 1600, LOW = 800, RX = 140, MY = 30;
   let rocketF = 0, targetF = 0, shake = 0, t = 0, cam = 0;
   const parts = [];
-  const altToF = a => Math.sqrt(Math.min(a, MAXALT) / MAXALT);
-  const ZONES = [[0,"On the pad"],[10,"Treetops"],[25,"Cloud layer"],[50,"Stratosphere"],[100,"Low orbit"],[250,"Moon reached!"]];
+  const altToF = a => Math.sqrt(a / MOONALT); // 1 = level with the moon; three moonshots (750 km) = 1.73
+  const ZONES = [[0,"On the pad"],[10,"Treetops"],[25,"Cloud layer"],[50,"Stratosphere"],[100,"Low orbit"],[250,"Moon reached!"],[300,"Past the moon"],[500,"Mars flyby"],[750,"Saturn!"]];
   const SKY = ["#73eff7","#41a6f6","#3b5dc9","#29366f","#1a1c2c","#0e0f1a"];
   const BAYER = [[0,.5],[.75,.25]];
   const ROCKET = [
@@ -222,38 +224,57 @@
   const PAL = {r:"#e43b44",w:"#f4f4f4",b:"#3b5dc9",c:"#73eff7",g:"#566c86"};
   const rnd = i => { const x = Math.sin(i*127.1+311.7)*43758.5453; return x - Math.floor(x); };
   const groundH = () => Math.max(8, Math.round(H * .07));
-  // rocket's world y (top edge): from the pad at the bottom of the world up to moon height at the top
+  // rocket's world y (top edge): from the pad, past the moon, to deep space
   const padY = () => WH - groundH() - RH;
   const worldY = f => padY() - f * (padY() - (MY - RH / 2));
   const cruise = () => Math.round(H * .92) - RH; // screen y the camera keeps the rocket at, below the question
 
   function size(){
     PX = innerWidth < 700 ? 3 : 4;
-    W = Math.ceil(innerWidth / PX); H = Math.ceil(innerHeight / PX); WH = H * 4;
+    W = Math.ceil(innerWidth / PX); H = Math.ceil(innerHeight / PX); LOW = H * 4; WH = H * 8; // LOW = ground to moon; above it, deep space
     RX = Math.round(W / 2 - RW / 2);
     cv.width = W; cv.height = H; bg.width = W; bg.height = WH;
     paintBg();
   }
 
+  // a pixel ball: colour(x, y, d) gets offsets from the centre and the squared distance
+  function ball(mx, my, r, colour){
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++){
+      const d = x*x + y*y; if (d > r*r) continue;
+      bx.fillStyle = colour(x, y, d); bx.fillRect(mx + x, my + y, 1, 1);
+    }
+  }
+  const starH = () => WH - LOW * .6; // stars fill the sky above this world y
+  const starAt = i => [Math.floor(rnd(i) * W), Math.floor(rnd(i + 999) * starH())];
+
   function paintBg(){
     const n = SKY.length;
     for (let y = 0; y < WH; y++){
-      const pos = (1 - y / WH) * (n - 1), i = Math.floor(pos);
+      const pos = Math.min(1, (WH - y) / LOW) * (n - 1), i = Math.floor(pos);
       const frac = Math.max(0, (pos - i - .55) / .45);
       bx.fillStyle = SKY[i]; bx.fillRect(0, y, W, 1);
       if (frac > 0){ bx.fillStyle = SKY[Math.min(n - 1, i + 1)]; for (let x = 0; x < W; x++) if (frac > BAYER[y % 2][x % 2]) bx.fillRect(x, y, 1, 1); }
     }
-    const stars = Math.round(W * WH / 500);
+    const stars = Math.round(W * starH() / 380);
     for (let i = 0; i < stars; i++){
       bx.fillStyle = i % 9 === 0 ? "#feae34" : "#f4f4f4";
-      bx.fillRect(Math.floor(rnd(i) * W), Math.floor(rnd(i + 999) * WH * .4), 1, 1);
+      bx.fillRect(...starAt(i), 1, 1);
     }
-    const mr = MR = Math.max(9, Math.round(Math.min(W, H) * .09)), mx = MX = W - mr - Math.round(W * .12), my = MY = mr + Math.round(H * .12);
-    for (let y = -mr; y <= mr; y++) for (let x = -mr; x <= mr; x++){
-      const d = x*x + y*y; if (d > mr*mr) continue;
+    const mr = Math.max(9, Math.round(Math.min(W, H) * .09)), mx = W - mr - Math.round(W * .12);
+    MY = WH - LOW + mr + Math.round(H * .12);
+    ball(mx, MY, mr, (x, y, d) => {
       const crater = (x + mr*.3)**2 + (y - mr*.2)**2 < (mr*.25)**2 || (x - mr*.35)**2 + (y + mr*.35)**2 < (mr*.18)**2 || (x - mr*.1)**2 + (y - mr*.55)**2 < (mr*.12)**2;
-      bx.fillStyle = crater ? "#c2c3c7" : d > (mr-1)**2 ? "#94b0c2" : "#f4f4f4";
-      bx.fillRect(mx + x, my + y, 1, 1);
+      return crater ? "#c2c3c7" : d > (mr-1)**2 ? "#94b0c2" : "#f4f4f4";
+    });
+    const level = alt => Math.round(worldY(altToF(alt)) + RH / 2);
+    const ar = Math.round(mr * 1.1), ax = ar + Math.round(W * .1);
+    ball(ax, level(500), ar, (x, y, d) => y < -ar * .8 ? "#f4f4f4" : d > (ar-1)**2 || (x - ar*.3)**2 + (y - ar*.2)**2 < (ar*.28)**2 || Math.abs(y + ar*.25) < 1 && x < 0 ? "#a22633" : "#e4603b");
+    const sr = Math.round(mr * 1.1), sx = W - Math.round(sr * 2) - Math.round(W * .05), sy = level(750);
+    ball(sx, sy, sr, (x, y) => Math.abs(y % 5) === 2 ? "#e8b796" : "#feae34");
+    for (let x = -sr * 1.9; x <= sr * 1.9; x += .5){ // ring, passing in front of the lower half only
+      const h = Math.sqrt(1 - (x / (sr * 1.9))**2) * sr * .45;
+      bx.fillStyle = "#c2c3c7"; bx.fillRect(Math.round(sx + x), Math.round(sy + h), 1, 2);
+      if (Math.abs(x) > sr) bx.fillRect(Math.round(sx + x), Math.round(sy - h), 1, 1);
     }
     const gh = groundH();
     bx.fillStyle = "#257179";
@@ -278,23 +299,22 @@
     const climbing = targetF - rocketF > .002;
     const ryW = worldY(rocketF);
     cam = Math.max(0, Math.min(WH - H, ryW - cruise())); // world y at the top of the screen
-    cx.drawImage(bg, 0, -cam);
+    cx.drawImage(bg, 0, -Math.round(cam));
     // twinkle
-    for (let i = 0; i < 120; i += 3) if (((t >> 4) + i) % 5 === 0){ cx.fillStyle = "#1a1c2c"; cx.fillRect(Math.floor(rnd(i) * W), Math.floor(rnd(i + 999) * WH * .4) - cam, 1, 1); }
+    for (let i = 0; i < 360; i += 3) if (((t >> 4) + i) % 5 === 0){ cx.fillStyle = "#1a1c2c"; const [x, y] = starAt(i); cx.fillRect(x, y - Math.round(cam), 1, 1); }
     // clouds live in the lower part of the world and scroll past
     const nc = Math.max(8, Math.round(W / 20));
     for (let i = 0; i < nc; i++){
-      const cy = Math.round(WH * (.55 + rnd(i + 3) * .35)) - cam, w = 12 + Math.round(rnd(i+5) * 16);
+      const cy = Math.round(WH - LOW * (.45 - rnd(i + 3) * .35) - cam), w = 12 + Math.round(rnd(i+5) * 16);
       if (cy < -6 || cy > H + 4) continue;
       const x0 = Math.round(((rnd(i+11) * (W + w) + t * (.03 + rnd(i) * .05)) % (W + w)) - w);
       cx.fillStyle = "#f4f4f4";
       cx.fillRect(x0, cy, w, 3); cx.fillRect(x0 + 2, cy - 2, w - 5, 2); cx.fillRect(x0 + 5, cy - 4, Math.max(3, w - 12), 2);
       cx.fillStyle = "#94b0c2"; cx.fillRect(x0 + 1, cy + 3, w - 2, 1);
     }
-    // rocket (screen coords); a moonshot curves it over to land beside the moon
-    const k = gemFlight ? Math.max(0, (rocketF - .85) / .15) : 0;
-    const rx = Math.round(RX + (MX - MR - RW - 4 - RX) * k * k) + (shake > 0 ? (t % 2 ? 2 : -2) : 0);
-    const ry = Math.round((ryW - cam) * (1 - k) + (MY - RH / 2 - cam) * k);
+    // rocket (screen coords)
+    const rx = RX + (shake > 0 ? (t % 2 ? 2 : -2) : 0);
+    const ry = Math.round(ryW - cam);
     if (shake > 0) shake--;
     if (climbing && !reduced && t % 2 === 0) parts.push({x: rx + RW / 2 - 3 + Math.random() * 5, y: ry + RH + 6 + cam, life: 45});
     for (let i = parts.length - 1; i >= 0; i--){
@@ -313,11 +333,14 @@
 
   // ---------- rounds ----------
   const currentQ = () => BANK[round.id];
-  const hasGem = () => round.picks.some(p => p.idx != null && currentQ().answers[p.idx].gem);
-  const flightF = () => hasGem() ? 1 : altToF(roundPoints());
+  const legPoints = l => l.idx == null ? 0 : TIERS[BANK[l.id].answers[l.idx].tier].pts;
+  const flightKm = () => S.flight.reduce((s, l) => s + legPoints(l), 0);
+  const flightOver = () => S.flight.length >= LEGS;
   const roundPoints = () => { const q = currentQ(); return round.picks.reduce((s,p) => s + (p.idx == null ? 0 : TIERS[q.answers[p.idx].tier].pts), 0); };
 
   function nextQuestion(){
+    if (flightOver()) S.flight = []; // a new flight starts from the pad
+    if (!S.flight.length){ rocketF = 0; parts.length = 0; }
     let notice = "";
     if (!S.queue.length){
       const last = round ? round.id : null;
@@ -328,11 +351,14 @@
     }
     round = {id:S.queue.shift(), picks:[], done:false};
     S.current = round; save();
-    rocketF = 0; gemFlight = false; parts.length = 0;
     render(notice);
   }
 
-  function endRound(){ round.done = true; S.rounds++; const pts = roundPoints(); if (pts > S.best) S.best = pts; }
+  function endRound(){
+    round.done = true;
+    S.flight.push({id:round.id, idx:round.picks.length ? round.picks[0].idx : null});
+    if (flightOver()){ S.rounds++; S.best = Math.max(S.best, flightKm()); }
+  }
 
   function submit(e){
     e.preventDefault();
@@ -363,9 +389,9 @@
   const title = s => s.replace(/(^|[\s(-])([a-z])/g, (m,p,c) => p + c.toUpperCase());
 
   function render(notice){
-    const q = currentQ(), alt = roundPoints();
+    const q = currentQ(), alt = flightKm();
     $("total").textContent = `${S.score} km`;
-    $("meta").textContent = `Flight ${S.rounds + (round.done ? 0 : 1)} · Question ${BANK.length - S.queue.length}/${BANK.length}`;
+    $("meta").textContent = `Flight ${S.rounds + (flightOver() ? 0 : 1)} · Question ${S.flight.length + (round.done ? 0 : 1)} of ${LEGS}`;
     $("prompt").textContent = q.q;
     $("play").hidden = round.done;
     $("picks").innerHTML = round.picks.map(p => {
@@ -375,9 +401,8 @@
     }).join("");
     if (notice) flash(notice); else if (!round.picks.length || round.done) flash("");
     $("result").innerHTML = round.done ? resultHTML(q) : "";
-    targetF = flightF(); gemFlight = hasGem();
+    targetF = altToF(alt);
     let z = ZONES[0][1]; for (const [a, name] of ZONES) if (alt >= a) z = name;
-    if (hasGem()) z = "Moon reached!";
     $("alt").textContent = `ALT ${alt} km · ${z}`;
     $("stats").innerHTML = `Total altitude: ${S.score} km<br>Flights: ${S.rounds}<br>Moonshots: ${S.gems}<br>Best flight: ${S.best} km<br>Unplayed questions: ${S.queue.length}`;
     if (round.done) $("nextBtn").focus({preventScroll:true}); else $("guess").focus({preventScroll:true});
@@ -387,12 +412,16 @@
     const pts = roundPoints(), gem = q.answers.find(a => a.gem);
     const mine = new Set(round.picks.map(p => p.idx));
     const gotGem = mine.has(q.answers.indexOf(gem));
-    const verdict = gotGem ? "Touchdown on the moon!" : pts >= 100 ? "Into orbit!" : pts >= 50 ? "Stratosphere!" : pts >= 25 ? "Through the clouds." : pts > 0 ? "Barely cleared the trees." : "Still on the pad.";
+    const verdict = gotGem ? "Moonshot!" : pts >= 100 ? "Into orbit!" : pts >= 50 ? "Stratosphere!" : pts >= 25 ? "Through the clouds." : pts > 0 ? "Barely cleared the trees." : "No lift this time.";
     const chips = q.answers.map((a, i) => `<span class="chip t-${a.tier} ${mine.has(i) ? "mine" : ""}" title="${TIERS[a.tier].label}">${esc(title(a.name))}</span>`).join("");
+    const over = flightOver(), km = flightKm();
+    const log = !over ? "" : `<h2>Flight over: ${km} km${km > 0 && km === S.best ? " · Best yet!" : ""}</h2>
+      <p>${S.flight.map(l => l.idx == null ? "Skipped 0" : `${esc(title(BANK[l.id].answers[l.idx].name))} +${legPoints(l)}`).join(" · ")}</p>`;
     return `<div class="result">
-      <h2>${verdict} ${pts} km</h2>
+      <h2>${verdict} +${pts} km</h2>
       <p>Moonshot answer: <b>${esc(title(gem.name))}</b></p>
-      <button type="button" class="next" id="nextBtn">Next ▶</button>
+      ${log}
+      <button type="button" class="next" id="nextBtn">${over ? "New flight" : "Next"} ▶</button>
       <details><summary>All ${q.answers.length} answers</summary><div class="all">${chips}</div></details>
     </div>`;
   }
@@ -415,7 +444,7 @@
   addEventListener("keydown", e => { if (e.key === "Escape") help.classList.remove("open"); });
 
   size();
-  if (S.current && S.current.id != null){ round = S.current; rocketF = flightF(); gemFlight = hasGem(); render(); } else nextQuestion();
+  if (S.current && S.current.id != null){ round = S.current; rocketF = altToF(flightKm()); render(); } else nextQuestion();
   requestAnimationFrame(draw);
 }
 </script>
